@@ -1,8 +1,12 @@
+### Gradle ###
+.gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+### Spring Boot ###
 HELP.md
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
 
 ### STS ###
 .apt_generated
@@ -14,10 +18,11 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
+out/
 
 ### NetBeans ###
 /nbproject/private/
@@ -25,34 +30,27 @@ target/
 /dist/
 /nbdist/
 /.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
-### IDE ###
+### VS Code ###
 .vscode/
-.idea/
-*.project
-*.classpath
-*.settings/
-*.factorypath
 
 ### Environment ###
 .env
 
-# Ignore target folder
-target/
-
-# Ignore Maven build artifacts
+### Build artifacts ###
+*.class
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.war
 *.ear
-*.class
 
-# Ignore Gradle build artifacts
-build/
+### OS ###
+.DS_Store
+Thumbs.db
 
-# Logs
-log/
+### Logs ###
 *.log
-/.idea/
+log/
+
+### File uploads (dev) ###
+uploads/

@@ -12,7 +12,7 @@ The system tracks scheduling, song repertoire, setlists, and cross-band availabi
 
 | Layer | Technology |
 |-------|-----------|
-| Language | Java 24 |
+| Language | Java 21 |
 | Framework | Spring Boot 3.4+ |
 | Build | Gradle |
 | Database | PostgreSQL |

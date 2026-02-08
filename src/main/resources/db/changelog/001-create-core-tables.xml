@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- ==================== USERS ==================== -->
+    <changeSet id="001-01-create-users" author="bandmanager">
+        <createTable tableName="users">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_users_email"/>
+            </column>
+            <column name="username" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_users_username"/>
+            </column>
+            <column name="password_hash" type="VARCHAR(255)"/>
+            <column name="google_id" type="VARCHAR(255)"/>
+            <column name="first_name" type="VARCHAR(255)"/>
+            <column name="last_name" type="VARCHAR(255)"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="users" indexName="idx_users_google_id">
+            <column name="google_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- ==================== BANDS ==================== -->
+    <changeSet id="001-02-create-bands" author="bandmanager">
+        <createTable tableName="bands">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="created_by" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_bands_created_by"
+                             references="users(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- ==================== ROLES (band-specific instrument/function roles) ==================== -->
+    <changeSet id="001-03-create-roles" author="bandmanager">
+        <createTable tableName="roles">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="band_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_roles_band_id"
+                             references="bands(id)"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="roles"
+                             columnNames="band_id, name"
+                             constraintName="uk_roles_band_name"/>
+    </changeSet>
+
+    <!-- ==================== BAND MEMBERS ==================== -->
+    <changeSet id="001-04-create-band-members" author="bandmanager">
+        <createTable tableName="band_members">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="band_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_band_members_band_id"
+                             references="bands(id)"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_band_members_user_id"
+                             references="users(id)"/>
+            </column>
+            <column name="access_level" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="joined_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="band_members"
+                             columnNames="band_id, user_id"
+                             constraintName="uk_band_members_band_user"/>
+
+        <createIndex tableName="band_members" indexName="idx_band_members_user_id">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- ==================== MEMBER ROLES (junction: band_member <-> role) ==================== -->
+    <changeSet id="001-05-create-member-roles" author="bandmanager">
+        <createTable tableName="member_roles">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="band_member_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_member_roles_band_member_id"
+                             references="band_members(id)"/>
+            </column>
+            <column name="role_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_member_roles_role_id"
+                             references="roles(id)"/>
+            </column>
+            <column name="is_primary" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assigned_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="member_roles"
+                             columnNames="band_member_id, role_id"
+                             constraintName="uk_member_roles_member_role"/>
+    </changeSet>
+
+</databaseChangeLog>
