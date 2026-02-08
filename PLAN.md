@@ -98,6 +98,10 @@ member_roles  (band member ↔ role assignments)
 ### Songs & Setlists
 
 ```
+genres
+├── id (BIGSERIAL PK)
+└── name (VARCHAR, UNIQUE, NOT NULL)  -- e.g., "Progressive Metal", "Jazz"
+
 songs
 ├── id (BIGSERIAL PK)
 ├── title (NOT NULL)
@@ -105,6 +109,11 @@ songs
 ├── album
 ├── created_at
 └── updated_at
+
+song_genres
+├── song_id (FK → songs.id)
+├── genre_id (FK → genres.id)
+└── PK(song_id, genre_id)
 
 band_songs  (band-specific arrangement info)
 ├── id (BIGSERIAL PK)
@@ -171,6 +180,53 @@ event_roster  (who's playing what at an event)
 ├── UNIQUE(event_id, band_member_id)
 ```
 
+### File Attachments (Charts / Leadsheets)
+
+```
+file_attachments
+├── id (BIGSERIAL PK)
+├── uploaded_by (FK → users.id)
+├── file_name (VARCHAR, NOT NULL)      -- original filename
+├── storage_key (VARCHAR, NOT NULL)    -- path/key in object storage
+├── content_type (VARCHAR, NOT NULL)   -- MIME type (application/pdf, image/png, etc.)
+├── file_size (BIGINT, NOT NULL)       -- bytes
+├── created_at
+└── updated_at
+```
+
+Attachments are linked to songs or band_songs via junction tables:
+
+```
+song_attachments
+├── song_id (FK → songs.id)
+├── file_attachment_id (FK → file_attachments.id)
+└── PK(song_id, file_attachment_id)
+
+band_song_attachments  (band-specific charts, e.g., custom arrangement)
+├── band_song_id (FK → band_songs.id)
+├── file_attachment_id (FK → file_attachments.id)
+└── PK(band_song_id, file_attachment_id)
+```
+
+Design rationale: Two junction tables because some charts are universal to a song (original
+leadsheet) while others are specific to a band's arrangement (transposed chart, custom notation).
+
+### Band Invitations
+
+```
+band_invitations
+├── id (BIGSERIAL PK)
+├── band_id (FK → bands.id)
+├── email (VARCHAR, NOT NULL)          -- invitee email
+├── invited_by (FK → users.id)
+├── access_level (ENUM: ADMIN, EDITOR, VIEWER)
+├── token (VARCHAR, UNIQUE, NOT NULL)  -- secure random token for invite link
+├── status (ENUM: PENDING, ACCEPTED, DECLINED, EXPIRED)
+├── expires_at (TIMESTAMP, NOT NULL)
+├── created_at
+└── updated_at
+```
+
 ### Availability
 
 ```
@@ -228,38 +284,57 @@ Liquibase, and a basic health endpoint.
 ### Phase 3: Band & Member Management
 
 **Tasks:**
-- [ ] 3.1 Liquibase migration for any remaining band/member tables (if not in Phase 1)
+- [ ] 3.1 Liquibase migration for remaining tables (`band_invitations`, if not in Phase 1)
 - [ ] 3.2 Band CRUD endpoints (`/api/v1/bands`)
   - Creating a band auto-assigns creator as ADMIN member
-- [ ] 3.3 Member management endpoints (`/api/v1/bands/{bandId}/members`)
-  - Invite user (by email), accept/decline invitation
-  - Set access level (ADMIN only)
+- [ ] 3.3 Email service integration (SendGrid or similar)
+  - Configure email sending for invitation flow
+  - Email templates for band invitations
+- [ ] 3.4 Invitation flow endpoints (`/api/v1/bands/{bandId}/invitations`)
+  - Admin sends invite → system emails a secure link to invitee
+  - Invitee clicks link → registers (if new user) or logs in → accepts invite
+  - Invite expiration and status tracking (PENDING/ACCEPTED/DECLINED/EXPIRED)
+- [ ] 3.5 Member management endpoints (`/api/v1/bands/{bandId}/members`)
+  - List members, update access level (ADMIN only)
   - Remove member (ADMIN only, soft-delete via is_active)
-- [ ] 3.4 Role management endpoints (`/api/v1/bands/{bandId}/roles`)
+- [ ] 3.6 Role management endpoints (`/api/v1/bands/{bandId}/roles`)
   - CRUD for band-specific roles (e.g., "Lead Guitar")
   - Assign/remove roles to members
-- [ ] 3.5 Implement RBAC authorization checks
+- [ ] 3.7 Implement RBAC authorization checks
   - Custom `@PreAuthorize` or method-security for Admin/Editor/Viewer checks
   - Band-scoped: user must be active member with sufficient access level
-- [ ] 3.6 Write tests for band CRUD, member management, and RBAC enforcement
+- [ ] 3.8 Write tests for band CRUD, invitation flow, member management, and RBAC
 
-### Phase 4: Songs & Setlists
+### Phase 4: Songs, Setlists & File Attachments
 
 **Tasks:**
-- [ ] 4.1 Liquibase migration for `songs`, `band_songs`, `setlists`, `setlist_items`
-- [ ] 4.2 Song management endpoints (`/api/v1/bands/{bandId}/songs`)
+- [ ] 4.1 Liquibase migration for `genres`, `songs`, `song_genres`, `band_songs`,
+  `setlists`, `setlist_items`, `file_attachments`, `song_attachments`,
+  `band_song_attachments`
+- [ ] 4.2 Genre management endpoints (`/api/v1/genres`)
+  - List all genres (for autocomplete/picker UI)
+  - Create new genre (auto-created when adding songs, or explicitly)
+- [ ] 4.3 Song management endpoints (`/api/v1/bands/{bandId}/songs`)
   - Add song to band repertoire (creates `song` + `band_songs` entry)
+  - Assign genres to songs
   - Update band-specific arrangement details (key, tempo, notes)
   - Remove song from repertoire
-  - Search/filter songs
-- [ ] 4.3 Setlist CRUD endpoints (`/api/v1/bands/{bandId}/setlists`)
+  - Search/filter songs (by title, artist, genre)
+- [ ] 4.4 File upload endpoints (`/api/v1/bands/{bandId}/songs/{songId}/files`)
+  - Upload charts, leadsheets, sheet music (PDF, PNG, JPG)
+  - Attach to song (universal) or band_song (band-specific arrangement)
+  - Download/view file
+  - Delete file (Editor+ or uploader)
+  - File size limits, content-type validation
+- [ ] 4.5 Configure file storage (S3 for production, local filesystem for dev)
+- [ ] 4.6 Setlist CRUD endpoints (`/api/v1/bands/{bandId}/setlists`)
   - Create setlist with ordered items
   - Reorder items, add/remove songs
   - Lock/unlock (ADMIN only)
   - Editors cannot modify locked setlists
-- [ ] 4.4 Song usage tracking
+- [ ] 4.7 Song usage tracking
   - Increment `usage_count` and `last_used` when a song appears in a completed event
-- [ ] 4.5 Write tests for song and setlist operations
+- [ ] 4.8 Write tests for song, genre, file upload, and setlist operations
 
 ### Phase 5: Events & Scheduling
 
@@ -293,12 +368,14 @@ Liquibase, and a basic health endpoint.
 
 ### Phase 7: Notifications (Future)
 
-Deferred from MVP unless time permits. Requires external service integration.
+Deferred from MVP unless time permits. Email service is already integrated in Phase 3
+for invitations; this phase extends it to event-driven notifications.
 
-- [ ] 7.1 Integrate email service (SendGrid or similar)
-- [ ] 7.2 Integrate SMS service (Twilio or similar)
-- [ ] 7.3 Scheduled event reminders
-- [ ] 7.4 Manual notification trigger (Admin/Editor)
+- [ ] 7.1 SMS service integration (Twilio or similar)
+- [ ] 7.2 Email notifications for event creation/updates, roster changes
+- [ ] 7.3 Scheduled event reminders (cron-based)
+- [ ] 7.4 Manual notification trigger endpoint (Admin/Editor)
+- [ ] 7.5 User notification preferences (opt-in/out per channel)
 
 ### Phase 8: Frontend (Separate Repo)
 
@@ -332,11 +409,18 @@ Listing for completeness but not implemented in this backend project.
 | PUT | `/api/v1/users/me` | Authenticated | Update own profile |
 | GET/POST | `/api/v1/bands` | Authenticated | List/create bands |
 | GET/PUT/DELETE | `/api/v1/bands/{id}` | Member/Admin | Get/update/delete band |
-| GET/POST | `/api/v1/bands/{id}/members` | Admin | List/invite members |
+| GET | `/api/v1/bands/{id}/members` | Member | List members |
 | PUT/DELETE | `/api/v1/bands/{id}/members/{mid}` | Admin | Update/remove member |
+| POST | `/api/v1/bands/{id}/invitations` | Admin | Send invite email |
+| POST | `/api/v1/invitations/{token}/accept` | Public (token) | Accept invitation |
+| POST | `/api/v1/invitations/{token}/decline` | Public (token) | Decline invitation |
 | GET/POST | `/api/v1/bands/{id}/roles` | Admin | List/create roles |
+| GET | `/api/v1/genres` | Authenticated | List genres (autocomplete) |
 | GET/POST | `/api/v1/bands/{id}/songs` | Editor+ | List/add songs |
 | PUT/DELETE | `/api/v1/bands/{id}/songs/{sid}` | Editor+ | Update/remove song |
+| POST | `/api/v1/bands/{id}/songs/{sid}/files` | Editor+ | Upload chart/leadsheet |
+| GET | `/api/v1/bands/{id}/songs/{sid}/files/{fid}` | Member | Download file |
+| DELETE | `/api/v1/bands/{id}/songs/{sid}/files/{fid}` | Editor+/Owner | Delete file |
 | GET/POST | `/api/v1/bands/{id}/setlists` | Editor+ | List/create setlists |
 | GET/PUT/DELETE | `/api/v1/bands/{id}/setlists/{slid}` | Editor+/Admin lock | Manage setlists |
 | GET/POST | `/api/v1/bands/{id}/events` | Editor+ | List/create events |
@@ -348,14 +432,17 @@ Listing for completeness but not implemented in this backend project.
 
 ---
 
-## Open Questions / Decisions Needed
+## Design Decisions
 
-1. **Genres on songs:** Store as a separate table (normalized) or as a JSON array column?
-   Recommendation: JSON array column for simplicity in MVP.
-2. **Invitation flow:** Email-based invite with a link, or just add-by-email if user exists?
-   Recommendation: Start with add-by-email for MVP, add email invites later.
-3. **Song deduplication:** Should songs be shared across bands (global catalog) or per-band?
-   Current design: Global `songs` table with band-specific `band_songs` linking table,
+1. **Genres on songs:** Normalized table (`genres` + `song_genres` junction table).
+   Provides data integrity, prevents typos/duplicates, and enables a genre-picker UI
+   with autocomplete. Standard many-to-many pattern consistent with the rest of the schema.
+2. **Invitation flow:** Full email-invite flow. Admin sends invite by email address →
+   system sends email with invite link → recipient registers (if new) and accepts →
+   added to band. Requires email service integration (moved from Phase 7 into Phase 3).
+3. **Song deduplication:** Global `songs` table with band-specific `band_songs` linking table,
    so the same song can exist in multiple bands' repertoires.
-4. **Recurring events:** Not in MVP scope. Can be added later with a recurrence rule column.
-5. **File uploads:** Band logos, sheet music PDFs, etc. — deferred from MVP.
+4. **Recurring events:** Deferred from MVP. Can be added later with a recurrence rule column.
+5. **File uploads (charts/leadsheets):** Core MVP feature. Members can upload PDF/image files
+   for charts, leadsheets, and sheet music, attached to songs or band_songs. Stored in
+   object storage (S3 or local filesystem for dev). See file_attachments schema below.
